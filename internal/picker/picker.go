@@ -19,10 +19,10 @@ func (t teaModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch ev := msg.(type) {
 	case tea.KeyMsg:
 		switch ev.String() {
-		case "shift+up", "shift+right":
-			t.m = t.m.adjustAll(+10)
-		case "shift+down", "shift+left":
-			t.m = t.m.adjustAll(-10)
+		case "shift+right":
+			t.m = t.m.adjust(+10, t.m.Channel)
+		case "shift+left":
+			t.m = t.m.adjust(-10, t.m.Channel)
 		default:
 			t.m = t.m.handleKey(ev.String())
 		}
@@ -32,9 +32,9 @@ func (t teaModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.MouseMsg:
 		switch ev.Button {
 		case tea.MouseButtonWheelUp:
-			t.m = t.m.adjustAll(+5)
+			t.m = t.m.adjust(+5, t.m.Channel)
 		case tea.MouseButtonWheelDown:
-			t.m = t.m.adjustAll(-5)
+			t.m = t.m.adjust(-5, t.m.Channel)
 		}
 	}
 	return t, nil
@@ -44,18 +44,26 @@ func swatch(c color.RGB) string {
 	return lipgloss.NewStyle().Background(lipgloss.Color(c.Hex())).Width(20).Render(" ")
 }
 
-func channelBar(label string, v uint8) string {
+func channelBar(label string, v uint8, selected bool) string {
 	const width = 24
 	filled := int(int(v) * width / 255)
 	bar := strings.Repeat("█", filled) + strings.Repeat("░", width-filled)
-	return fmt.Sprintf("%-6s %s %3d", label, bar, v)
+	marker := "  "
+	if selected {
+		marker = "▸ "
+	}
+	line := fmt.Sprintf("%s%-6s %s %3d", marker, label, bar, v)
+	if selected {
+		return lipgloss.NewStyle().Bold(true).Render(line)
+	}
+	return line
 }
 
 func (t teaModel) View() string {
 	m := t.m
 	title := lipgloss.NewStyle().Bold(true).Render("Claude Colors")
 	hint := lipgloss.NewStyle().Faint(true).Render(
-		"Tab: switch · arrows: adjust · Shift+arrows: ×10 · wheel: brightness · R: reset · Enter: save · Esc: cancel")
+		"Tab: you/Claude · ↑↓: pick R/G/B · ←→: adjust · Shift+←→: ×10 · wheel: adjust · R: reset · Enter: save · Esc: cancel")
 
 	userHdr, claudeHdr := "  Your text", "  Claude's text"
 	if m.Active == TargetUser {
@@ -76,7 +84,10 @@ func (t teaModel) View() string {
 	fmt.Fprintf(&b, "%-22s%s\n\n", m.User.Hex(), m.Claude.Hex())
 	fmt.Fprintf(&b, "%s\n%s\n\n", userLine, claudeLine)
 	fmt.Fprintf(&b, "Editing: %s\n", targetName(m.Active))
-	fmt.Fprintf(&b, "%s\n%s\n%s\n\n", channelBar("Red", cur.R), channelBar("Green", cur.G), channelBar("Blue", cur.B))
+	fmt.Fprintf(&b, "%s\n%s\n%s\n\n",
+		channelBar("Red", cur.R, m.Channel == 0),
+		channelBar("Green", cur.G, m.Channel == 1),
+		channelBar("Blue", cur.B, m.Channel == 2))
 	fmt.Fprintf(&b, "%s\n", hint)
 	return b.String()
 }

@@ -22,6 +22,7 @@ type Model struct {
 	Claude    color.RGB
 	hasClaude bool // whether the claude override is set (vs base default)
 	Active    Target
+	Channel   int // 0=R, 1=G, 2=B — the channel arrows currently adjust
 	Saved     bool
 	Quit      bool
 }
@@ -65,11 +66,6 @@ func (m Model) adjust(delta, channel int) Model {
 	return m
 }
 
-// adjustAll nudges all three channels (used by plain arrows as a brightness nudge).
-func (m Model) adjustAll(delta int) Model {
-	return m.adjust(delta, 0).adjust(delta, 1).adjust(delta, 2)
-}
-
 // handleKey is the pure reducer for keyboard events (Bubble Tea key strings).
 func (m Model) handleKey(key string) Model {
 	switch key {
@@ -85,10 +81,14 @@ func (m Model) handleKey(key string) Model {
 		m.Saved, m.Quit = true, true
 	case "esc", "ctrl+c":
 		m.Quit = true
-	case "up", "right":
-		m = m.adjustAll(+1)
-	case "down", "left":
-		m = m.adjustAll(-1)
+	case "up":
+		m.Channel = (m.Channel + 2) % 3
+	case "down":
+		m.Channel = (m.Channel + 1) % 3
+	case "left":
+		m = m.adjust(-1, m.Channel)
+	case "right":
+		m = m.adjust(+1, m.Channel)
 	}
 	return m
 }

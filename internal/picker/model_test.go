@@ -79,6 +79,28 @@ func TestEnterAndEscSetFlags(t *testing.T) {
 	}
 }
 
+func TestUpDownSelectChannelAndLeftRightAdjustIt(t *testing.T) {
+	m := New(theme.Options{UserColor: "#808080"}) // 128,128,128
+	// default channel is R (0)
+	m = m.handleKey("right") // R: 128 -> 129
+	if m.User.R != 129 || m.User.G != 128 || m.User.B != 128 {
+		t.Errorf("right should only change R: %+v", m.User)
+	}
+	m = m.handleKey("down")  // select G (1)
+	m = m.handleKey("left")  // G: 128 -> 127
+	if m.Channel != 1 || m.User.G != 127 || m.User.R != 129 {
+		t.Errorf("down+left should only change G: ch=%d %+v", m.Channel, m.User)
+	}
+	m = m.handleKey("down").handleKey("down") // 1->2->0 wraps
+	if m.Channel != 0 {
+		t.Errorf("channel wrap = %d, want 0", m.Channel)
+	}
+	m = m.handleKey("up") // 0 -> 2 (B)
+	if m.Channel != 2 {
+		t.Errorf("up from 0 = %d, want 2 (B)", m.Channel)
+	}
+}
+
 func TestResetRestoresWhite(t *testing.T) {
 	m := New(theme.Options{UserColor: "#123456"})
 	m = m.handleKey("r")
