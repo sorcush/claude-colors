@@ -11,11 +11,45 @@
 ## Global Constraints
 
 - **Output artifact:** one statically-linked binary, **zero runtime dependencies** (build-time Go modules only).
-- **Never patch or read the Claude Code binary at runtime.** The only persistence mechanism is editing Claude Code's settings JSON (`customThemes` + `activeCustomTheme`).
+- **Never patch or read the Claude Code binary at runtime.** The only persistence mechanism is writing a custom theme file and editing Claude Code's `settings.json` `theme` key.
 - **Theme name is exactly** `claude-colors`. Color values are hex strings formatted `#RRGGBB` (uppercase).
 - **Every settings write is preceded by a timestamped backup** and performed atomically (temp file + rename).
 - **Target platform:** macOS (mechanism is OS-agnostic; do not add Windows/Linux-specific code).
-- **The 17 theme color keys** are: `text`, `claude`, `background`, `suggestion`, `permission`, `thinking`, `success`, `warning`, `error`, `planMode`, `bashBorder`, `autoAccept`, `diffAdded`, `diffAddedDimmed`, `diffRemoved`, `diffRemovedDimmed`, `inverseText`.
+
+---
+
+## REVISION (post Task 0) — supersedes Tasks 2, 3, 5, 6, 7, 8 where they conflict
+
+Task 0 confirmed the real schema (see `docs/superpowers/notes/schema-findings.md`). It is
+simpler than the plan first assumed. **This revision is authoritative; follow it over the
+original code blocks below where they differ.**
+
+- **Custom theme = a file** `~/.claude/themes/<name>.json` of shape
+  `{ "name": "<name>", "base": "dark", "overrides": { "text": "#RRGGBB", "claude": "#RRGGBB" } }`.
+  `overrides` is partial; Claude fills the rest from `base`.
+- **Activation** = `~/.claude/settings.json` → `"theme": "custom:<name>"`. There is no
+  `customThemes` array and no `activeCustomTheme` key.
+- **Task 2 (`palette`) is DROPPED.** No embedded palette / `base_dark.json` is needed.
+- **`theme.Options` = `{ UserColor, ClaudeColor string }`** (no `Background`). The gray
+  message background is not themeable → **background toggle dropped from v1** (no `b` key,
+  no `Background` field anywhere).
+- **`state.State` = `{ UserColor, ClaudeColor, PrevTheme string }`** (`PrevTheme` is the
+  prior `settings.json` `theme` value, for restore on uninstall).
+- **`theme` package API** (Task 5, rewritten):
+  - `theme.Name = "claude-colors"`
+  - `theme.Paths{ Settings, ThemesDir string }`
+  - `theme.Apply(p Paths, opts Options) error` — choose `base` from the current
+    `settings.theme` if it is a preset (`dark`/`light`/…) else `"dark"`; write the theme
+    file (`overrides.text`=UserColor, `overrides.claude`=ClaudeColor when non-empty);
+    backup + set `settings.theme = "custom:claude-colors"`; save state (`PrevTheme`).
+  - `theme.Reapply(p Paths) error`; `theme.Uninstall(p Paths) error` (delete theme file,
+    restore/clear `settings.theme`, remove state); `theme.Current(p Paths) (Options, bool, error)`.
+- **`claudeconfig`** keeps `DefaultPath()` (settings.json) and adds
+  `ThemesDir() (string, error)` → `~/.claude/themes`.
+- **`cli`** `--print` shows your text + Claude text only (no background line). The injected
+  picker signature is unchanged (`func(theme.Options) (theme.Options, bool, error)`).
+- **`picker`** Model drops `Background`; `New`/`Result` use the 2-field `Options`; remove the
+  `b` toggle and its view line.
 
 ---
 
